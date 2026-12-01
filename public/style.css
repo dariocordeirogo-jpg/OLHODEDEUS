@@ -186,6 +186,14 @@ dialog menu {
   border: 1px solid var(--border);
 }
 
+.cam-detail iframe {
+  width: 100%;
+  aspect-ratio: 16 / 9;
+  border: 0;
+  border-radius: 8px;
+  margin: 10px 0;
+}
+
 .cam-detail a {
   color: #4dc9ff;
   font-size: 0.8rem;

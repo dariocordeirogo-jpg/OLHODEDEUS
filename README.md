@@ -47,6 +47,18 @@ O botão **🌐 Públicas** carrega duas camadas de dados abertos:
 
 Estas são fontes **oficiais e abertas**. O projeto não agrega feeds obtidos sem autorização.
 
+## Câmeras ao vivo do Brasil (YouTube)
+
+Muitas câmeras públicas brasileiras (prefeituras, DERs, rodovias) transmitem ao vivo no
+YouTube — e é assim que agregadores como [WebcamTaxi](https://www.webcamtaxi.com/en/brazil.html)
+as exibem. Para vê-las no Olho de Deus:
+
+1. Copie o link da live da câmera (ex.: `https://www.youtube.com/watch?v=...`)
+2. **+ Câmera** → cole o link no campo **URL do stream** e informe a latitude/longitude
+3. O painel reproduz o vídeo ao vivo com o **embed oficial do YouTube**
+
+Use apenas lives oficiais/permitidas para incorporação (o embed do YouTube respeita as restrições do autor do vídeo).
+
 ## Referências (uso defensivo)
 
 - [CamSniff](https://github.com/John0n1/CamSniff) — auditoria de câmeras **na sua própria rede**.

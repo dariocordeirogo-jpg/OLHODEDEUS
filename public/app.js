@@ -121,10 +121,16 @@ function renderList() {
 
 function renderDetail(cam) {
   const body = document.getElementById('panel-body');
+  const ytId = youtubeId(cam.url);
+  const liveEmbed = ytId
+    ? `<iframe src="https://www.youtube.com/embed/${ytId}?autoplay=1&mute=1&rel=0"
+         allow="autoplay; encrypted-media; picture-in-picture" allowfullscreen loading="lazy"></iframe>`
+    : '';
   body.innerHTML = `
     <button class="back" id="btn-back">← Lista</button>
     <div class="cam-detail">
       <h2>${escapeHtml(cam.name)} <span class="badge ${cam.status}">${cam.status}</span></h2>
+      ${liveEmbed}
       <p><b>Localização:</b> ${cam.lat.toFixed(5)}, ${cam.lng.toFixed(5)}</p>
       <p><b>Stream:</b> ${escapeHtml(cam.url)}</p>
       <p><b>Credenciais:</b> ${escapeHtml(cam.username || '—')}${cam.hasPassword ? ' / ••••••' : ''}</p>
@@ -154,6 +160,13 @@ function renderDetail(cam) {
     selectedId = null;
     await loadCameras();
   });
+}
+
+function youtubeId(url) {
+  const m = String(url || '').match(
+    /(?:youtube\.com\/(?:watch\?v=|live\/|embed\/|shorts\/)|youtu\.be\/)([\w-]{6,})/
+  );
+  return m ? m[1] : null;
 }
 
 async function openDetail(id) {
