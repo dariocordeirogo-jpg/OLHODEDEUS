@@ -1,6 +1,8 @@
 'use strict';
 
 let cameras = [];
+let publicCameras = [];
+let showPublic = false;
 let selectedId = null;
 
 const globe = Globe()(document.getElementById('globe'))
@@ -13,10 +15,10 @@ const globe = Globe()(document.getElementById('globe'))
   .pointLat((d) => d.lat)
   .pointLng((d) => d.lng)
   .pointColor((d) => colorFor(d))
-  .pointAltitude(0.03)
-  .pointRadius(0.45)
+  .pointAltitude((d) => (d.kind === 'own' || !d.kind ? 0.03 : 0.012))
+  .pointRadius((d) => (d.kind === 'own' || !d.kind ? 0.45 : 0.22))
   .pointsMerge(false)
-  .onPointClick((d) => openDetail(d.id))
+  .onPointClick((d) => (d.kind === 'own' || !d.kind ? openDetail(d.id) : openPublicDetail(d)))
   .arcsData([])
   .arcStartLat((d) => d.lat)
   .arcStartLng((d) => d.lng)
@@ -50,9 +52,19 @@ globe.controls().autoRotateSpeed = 0.4;
 globe.pointOfView({ lat: -15, lng: -50, altitude: 2.2 }, 0);
 
 function colorFor(c) {
+  if (c.kind === 'public') return '#4dc9ff';
+  if (c.kind === 'osm') return '#b18cff';
   if (c.status === 'online') return '#00ffa0';
   if (c.status === 'offline') return '#ff4d6d';
   return '#ffd166';
+}
+
+function toast(msg, ms = 4000) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.remove('hidden');
+  clearTimeout(el._t);
+  el._t = setTimeout(() => el.classList.add('hidden'), ms);
 }
 
 function colorForArc(d) {
@@ -66,11 +78,13 @@ async function loadCameras() {
 }
 
 function render() {
-  const points = cameras.map((c) => ({ ...c }));
+  const points = showPublic
+    ? cameras.concat(publicCameras).map((c) => ({ ...c }))
+    : cameras.map((c) => ({ ...c }));
   globe.pointsData(points);
-  globe.labelsData(points);
-  globe.arcsData(points);
-  globe.ringsData(points.filter((c) => c.status === 'online'));
+  globe.labelsData(cameras.map((c) => ({ ...c })));
+  globe.arcsData(cameras.map((c) => ({ ...c })));
+  globe.ringsData(cameras.filter((c) => c.status === 'online').map((c) => ({ ...c })));
 
   document.getElementById('stat-total').textContent = cameras.length;
   document.getElementById('stat-online').textContent = cameras.filter((c) => c.status === 'online').length;
@@ -151,6 +165,66 @@ async function openDetail(id) {
   render();
 }
 
+async function openPublicDetail(cam) {
+  selectedId = cam.id;
+  document.getElementById('panel').classList.remove('hidden');
+  globe.controls().autoRotate = false;
+  globe.pointOfView({ lat: cam.lat, lng: cam.lng, altitude: 0.6 }, 1200);
+  const body = document.getElementById('panel-body');
+  body.innerHTML = `
+    <button class="back" id="btn-back">← Lista</button>
+    <div class="cam-detail">
+      <h2>${escapeHtml(cam.name)} <span class="badge online">pública</span></h2>
+      <p><b>Fonte:</b> ${escapeHtml(cam.source)}</p>
+      <p><b>Localização:</b> ${cam.lat.toFixed(5)}, ${cam.lng.toFixed(5)}</p>
+      ${cam.snapshot ? `<img class="snapshot" src="${cam.snapshot}" alt="Snapshot" onerror="this.style.display='none'" />` : ''}
+      <a href="${cam.pageUrl}" target="_blank" rel="noopener">↗ fonte oficial dos dados</a>
+    </div>`;
+  document.getElementById('btn-back').addEventListener('click', () => {
+    selectedId = null;
+    render();
+  });
+}
+
+function currentBbox() {
+  const pov = globe.pointOfView();
+  const spanLat = Math.min(45, 40 * pov.altitude);
+  const spanLng = Math.min(60, 55 * pov.altitude);
+  const minLat = clamp(pov.lat - spanLat, -90, 90);
+  const maxLat = clamp(pov.lat + spanLat, -90, 90);
+  const minLng = clamp(pov.lng - spanLng, -180, 180);
+  const maxLng = clamp(pov.lng + spanLng, -180, 180);
+  return `${minLng},${minLat},${maxLng},${maxLat}`;
+}
+
+function clamp(v, min, max) {
+  return Math.min(max, Math.max(min, v));
+}
+
+async function togglePublic() {
+  const btn = document.getElementById('btn-public');
+  showPublic = !showPublic;
+  btn.classList.toggle('active', showPublic);
+  if (!showPublic) {
+    publicCameras = [];
+    render();
+    return;
+  }
+  btn.disabled = true;
+  btn.textContent = '🌐 Carregando…';
+  toast('Buscando câmeras públicas (dados abertos)…');
+  const jobs = [
+    fetch('/api/public-cameras').then(async (r) => (r.ok ? r.json() : [])),
+    fetch('/api/osm-cameras?bbox=' + encodeURIComponent(currentBbox())).then(async (r) => (r.ok ? r.json() : [])),
+  ];
+  const [dt, osm] = await Promise.all(jobs);
+  publicCameras = (Array.isArray(dt) ? dt : []).concat(Array.isArray(osm) ? osm : []);
+  btn.disabled = false;
+  btn.textContent = '🌐 Públicas';
+  toast(`${publicCameras.length} câmeras públicas carregadas`);
+  render();
+}
+
 function escapeHtml(s) {
   return String(s).replace(/[&<>"']/g, (ch) => ({
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
@@ -166,6 +240,8 @@ document.getElementById('panel-close').addEventListener('click', () => {
 document.getElementById('btn-add').addEventListener('click', () => {
   document.getElementById('dialog').showModal();
 });
+
+document.getElementById('btn-public').addEventListener('click', togglePublic);
 
 document.getElementById('btn-check').addEventListener('click', async () => {
   const btn = document.getElementById('btn-check');

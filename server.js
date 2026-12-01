@@ -94,6 +94,108 @@ function publicCamera(c) {
   };
 }
 
+const FETCH_HEADERS = { 'User-Agent': 'OlhoDeDeus/0.1 (open-data demo)' };
+
+const digitrafficCache = { data: null, at: 0 };
+
+async function getDigitrafficCameras() {
+  if (digitrafficCache.data && Date.now() - digitrafficCache.at < 15 * 60 * 1000) {
+    return digitrafficCache.data;
+  }
+  const res = await fetch('https://tie.digitraffic.fi/api/weathercam/v1/stations', {
+    headers: { ...FETCH_HEADERS, 'Digitraffic-User': 'OlhoDeDeus' },
+    signal: AbortSignal.timeout(20000),
+  });
+  if (!res.ok) throw new Error(`Digitraffic HTTP ${res.status}`);
+  const geo = await res.json();
+  const cameras = (geo.features || [])
+    .filter((f) => f.properties && f.properties.collectionStatus === 'GATHERING' && Array.isArray(f.geometry && f.geometry.coordinates))
+    .map((f) => {
+      const [lng, lat] = f.geometry.coordinates;
+      const presets = f.properties.presets || [];
+      const preset = (presets.find((p) => p.inCollection) || presets[0] || {}).id || null;
+      return {
+        id: 'dt-' + f.properties.id,
+        kind: 'public',
+        source: 'Digitraffic · Finlândia (dados abertos)',
+        name: f.properties.name,
+        lat,
+        lng,
+        snapshot: preset ? `https://weathercam.digitraffic.fi/${preset}.jpg` : null,
+        pageUrl: 'https://www.digitraffic.fi/fi/liikennekamerat/',
+      };
+    });
+  digitrafficCache.data = cameras;
+  digitrafficCache.at = Date.now();
+  return cameras;
+}
+
+const osmCache = new Map();
+
+function clamp(v, min, max) {
+  return Math.min(max, Math.max(min, v));
+}
+
+async function getOsmCameras(bboxRaw) {
+  const parts = String(bboxRaw).split(',').map(Number);
+  if (parts.length !== 4 || parts.some((n) => !Number.isFinite(n))) {
+    throw new Error('bbox inválido (use minLng,minLat,maxLng,maxLat)');
+  }
+  const [minLng, minLat, maxLng, maxLat] = parts;
+  if (Math.abs(maxLat - minLat) > 60 || Math.abs(maxLng - minLng) > 60) {
+    throw new Error('área muito grande — aproxime o globo');
+  }
+  const key = parts.map((n) => n.toFixed(1)).join(',');
+  const cached = osmCache.get(key);
+  if (cached && Date.now() - cached.at < 10 * 60 * 1000) return cached.data;
+
+  const query =
+    `[out:json][timeout:25];` +
+    `node["man_made"="surveillance"]["surveillance:type"="camera"]` +
+    `(${minLat.toFixed(4)},${minLng.toFixed(4)},${maxLat.toFixed(4)},${maxLng.toFixed(4)});` +
+    `out 400;`;
+  const mirrors = [
+    'https://overpass-api.de/api/interpreter',
+    'https://overpass.kumi.systems/api/interpreter',
+    'https://overpass.private.coffee/api/interpreter',
+  ];
+  let data = null;
+  let lastError = 'sem resposta';
+  for (const url of mirrors) {
+    try {
+      const res = await fetch(url, {
+        method: 'POST',
+        headers: { ...FETCH_HEADERS, 'Content-Type': 'application/x-www-form-urlencoded' },
+        body: 'data=' + encodeURIComponent(query),
+        signal: AbortSignal.timeout(30000),
+      });
+      if (res.ok) {
+        data = await res.json();
+        break;
+      }
+      lastError = `Overpass HTTP ${res.status} (${url})`;
+    } catch (e) {
+      lastError = `${e.message} (${url})`;
+    }
+  }
+  if (!data) throw new Error(lastError);
+  const cameras = (data.elements || [])
+    .filter((el) => Number.isFinite(el.lat) && Number.isFinite(el.lon))
+    .map((el) => ({
+      id: 'osm-' + el.id,
+      kind: 'osm',
+      source: 'OpenStreetMap (dados abertos ODbL)',
+      name: (el.tags && (el.tags.name || el.tags.operator)) || 'Câmera registrada',
+      lat: el.lat,
+      lng: el.lon,
+      snapshot: null,
+      pageUrl: 'https://www.openstreetmap.org/node/' + el.id,
+    }));
+  osmCache.set(key, { at: Date.now(), data: cameras });
+  if (osmCache.size > 50) osmCache.delete(osmCache.keys().next().value);
+  return cameras;
+}
+
 const app = express();
 app.use(express.json());
 app.use(express.static(path.join(__dirname, 'public')));
@@ -159,6 +261,22 @@ app.post('/api/check-all', async (req, res) => {
   await Promise.all(db.cameras.map(checkCamera));
   saveDb();
   res.json(db.cameras.map(publicCamera));
+});
+
+app.get('/api/public-cameras', async (req, res) => {
+  try {
+    res.json(await getDigitrafficCameras());
+  } catch (e) {
+    res.status(502).json({ error: 'Fonte pública indisponível: ' + e.message });
+  }
+});
+
+app.get('/api/osm-cameras', async (req, res) => {
+  try {
+    res.json(await getOsmCameras(req.query.bbox));
+  } catch (e) {
+    res.status(400).json({ error: e.message });
+  }
 });
 
 if (require.main === module) {

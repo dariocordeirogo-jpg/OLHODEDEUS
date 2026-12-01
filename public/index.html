@@ -18,6 +18,7 @@
       <div class="stat offline"><b id="stat-offline">0</b><small>offline</small></div>
     </div>
     <div class="actions">
+      <button id="btn-public" title="Câmeras públicas (dados abertos)">🌐 Públicas</button>
       <button id="btn-check" title="Verificar todas as câmeras">⟳ Verificar</button>
       <button id="btn-add" class="primary">+ Câmera</button>
     </div>
@@ -27,6 +28,8 @@
     <button class="close" id="panel-close">✕</button>
     <div id="panel-body"></div>
   </aside>
+
+  <div id="toast" class="toast hidden"></div>
 
   <dialog id="dialog">
     <form id="camera-form" method="dialog">

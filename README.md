@@ -38,6 +38,15 @@ O status atual verifica apenas a conectividade. Para exibir o vídeo dentro do p
 - [camera.ui](https://github.com/cameraui/camera.ui) — converte RTSP para WebRTC/RTSP/HLS com interface pronta; rode como serviço apontando para as suas câmeras e embuta o feed no painel de detalhes.
 - [go2rtc](https://github.com/AlexxIT/go2rtc) — alternativa leve para RTSP → WebRTC/MSE.
 
+## Câmeras públicas do mundo (dados abertos)
+
+O botão **🌐 Públicas** carrega duas camadas de dados abertos:
+
+- **Digitraffic · Finlândia** (~810 câmeras rodoviárias oficiais) — pontos ciano **com snapshot ao vivo**. Fonte: [digitraffic.fi](https://www.digitraffic.fi), licença CC BY 4.0.
+- **OpenStreetMap** (mundo inteiro) — pontos lilás com câmeras públicas registradas na região visível do globo (consulta Overpass, limites de 60° por lado, cache de 10 min). Licença ODbL.
+
+Estas são fontes **oficiais e abertas**. O projeto não agrega feeds obtidos sem autorização.
+
 ## Referências (uso defensivo)
 
 - [CamSniff](https://github.com/John0n1/CamSniff) — auditoria de câmeras **na sua própria rede**.
