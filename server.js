@@ -3,11 +3,14 @@
 const express = require('express');
 const fs = require('fs');
 const net = require('net');
+const os = require('os');
 const path = require('path');
 const crypto = require('crypto');
 
 const PORT = process.env.PORT || 3000;
-const DATA_DIR = process.env.DATA_DIR || path.join(__dirname, 'data');
+const DATA_DIR =
+  process.env.DATA_DIR ||
+  (process.env.VERCEL ? path.join(os.tmpdir(), 'olho-de-deus') : path.join(__dirname, 'data'));
 const DB_FILE = path.join(DATA_DIR, 'cameras.json');
 const KEY_FILE = path.join(DATA_DIR, '.key');
 
