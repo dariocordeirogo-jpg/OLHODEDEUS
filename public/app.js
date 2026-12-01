@@ -1,5 +1,24 @@
 'use strict';
 
+window.addEventListener('error', (e) => {
+  const el = document.getElementById('toast');
+  if (el) {
+    el.textContent = '⚠ Erro no app: ' + (e.message || 'desconhecido') + ' — tente Ctrl+Shift+R';
+    el.classList.remove('hidden');
+  }
+});
+
+if (typeof Globe === 'undefined') {
+  document.addEventListener('DOMContentLoaded', () => {
+    const el = document.getElementById('toast');
+    if (el) {
+      el.textContent = '⚠ Biblioteca do globo não carregou (CDN bloqueada?). Verifique a conexão e recarregue.';
+      el.classList.remove('hidden');
+    }
+  });
+  throw new Error('globe.gl indisponível');
+}
+
 let cameras = [];
 let publicCameras = [];
 let showPublic = false;
