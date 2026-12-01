@@ -196,6 +196,44 @@ async function getOsmCameras(bboxRaw) {
   return cameras;
 }
 
+const satCache = { data: null, at: 0 };
+
+async function getSatellites() {
+  if (satCache.data && Date.now() - satCache.at < 6 * 60 * 60 * 1000) {
+    return satCache.data;
+  }
+  const groups = ['stations', 'visual', 'weather'];
+  const results = await Promise.allSettled(
+    groups.map((g) =>
+      fetch(`https://celestrak.org/NORAD/elements/gp.php?GROUP=${g}&FORMAT=tle`, {
+        headers: { ...FETCH_HEADERS },
+        signal: AbortSignal.timeout(20000),
+      }).then(async (r) => {
+        if (!r.ok) throw new Error(`CelesTrak HTTP ${r.status}`);
+        return { group: g, text: await r.text() };
+      })
+    )
+  );
+  const sats = [];
+  for (const res of results) {
+    if (res.status !== 'fulfilled') continue;
+    const lines = res.value.text.split(/\r?\n/);
+    for (let i = 0; i < lines.length - 2; i++) {
+      const name = lines[i].trim();
+      const l1 = lines[i + 1].trim();
+      const l2 = lines[i + 2].trim();
+      if (name && l1.startsWith('1 ') && l2.startsWith('2 ')) {
+        sats.push({ id: 'sat-' + l1.slice(2, 7).trim(), kind: 'sat', name, group: res.value.group, tle1: l1, tle2: l2 });
+        i += 2;
+      }
+    }
+  }
+  if (sats.length === 0) throw new Error('CelesTrak indisponível');
+  satCache.data = sats;
+  satCache.at = Date.now();
+  return sats;
+}
+
 const app = express();
 app.use(express.json());
 app.use(express.static(path.join(__dirname, 'public')));
@@ -268,6 +306,14 @@ app.get('/api/public-cameras', async (req, res) => {
     res.json(await getDigitrafficCameras());
   } catch (e) {
     res.status(502).json({ error: 'Fonte pública indisponível: ' + e.message });
+  }
+});
+
+app.get('/api/satellites', async (req, res) => {
+  try {
+    res.json(await getSatellites());
+  } catch (e) {
+    res.status(502).json({ error: 'Catálogo de satélites indisponível: ' + e.message });
   }
 });
 

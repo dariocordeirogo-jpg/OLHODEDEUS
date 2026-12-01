@@ -7,6 +7,8 @@
   <link rel="stylesheet" href="style.css" />
   <script src="https://unpkg.com/globe.gl@2.34.4/dist/globe.gl.min.js"></script>
   <script>window.Globe || document.write('<script src="https://cdn.jsdelivr.net/npm/globe.gl@2.34.4/dist/globe.gl.min.js"><\/script>');</script>
+  <script src="https://unpkg.com/satellite.js@4.1.4/dist/satellite.min.js"></script>
+  <script>window.satellite || document.write('<script src="https://cdn.jsdelivr.net/npm/satellite.js@4.1.4/dist/satellite.min.js"><\/script>');</script>
 </head>
 <body>
   <div id="globe"></div>
@@ -20,6 +22,7 @@
     </div>
     <div class="actions">
       <button id="btn-public" title="Câmeras públicas (dados abertos)">🌐 Públicas</button>
+      <button id="btn-sats" title="Satélites em órbita (catálogo público CelesTrak)">🛰 Satélites</button>
       <button id="btn-check" title="Verificar todas as câmeras">⟳ Verificar</button>
       <button id="btn-add" class="primary">+ Câmera</button>
     </div>

@@ -21,7 +21,11 @@ if (typeof Globe === 'undefined') {
 
 let cameras = [];
 let publicCameras = [];
+let sats = [];
+let satTles = [];
+let satTimer = null;
 let showPublic = false;
+let showSats = false;
 let selectedId = null;
 
 const globe = Globe()(document.getElementById('globe'))
@@ -34,8 +38,8 @@ const globe = Globe()(document.getElementById('globe'))
   .pointLat((d) => d.lat)
   .pointLng((d) => d.lng)
   .pointColor((d) => colorFor(d))
-  .pointAltitude((d) => (d.kind === 'own' || !d.kind ? 0.03 : 0.012))
-  .pointRadius((d) => (d.kind === 'own' || !d.kind ? 0.45 : 0.22))
+  .pointAltitude((d) => (d.kind === 'sat' ? Math.min(0.8, (d.altKm || 0) / 6371) : d.kind === 'own' || !d.kind ? 0.03 : 0.012))
+  .pointRadius((d) => (d.kind === 'sat' ? 0.14 : d.kind === 'own' || !d.kind ? 0.45 : 0.22))
   .pointsMerge(false)
   .onPointClick((d) => (d.kind === 'own' || !d.kind ? openDetail(d.id) : openPublicDetail(d)))
   .pathsData([])
@@ -69,6 +73,7 @@ globe.controls().autoRotateSpeed = 0.4;
 globe.pointOfView({ lat: -15, lng: -50, altitude: 2.2 }, 0);
 
 function colorFor(c) {
+  if (c.kind === 'sat') return '#ffffff';
   if (c.kind === 'public') return '#4dc9ff';
   if (c.kind === 'osm') return '#b18cff';
   if (c.status === 'online') return '#00ffa0';
@@ -90,10 +95,14 @@ async function loadCameras() {
   render();
 }
 
+function buildPoints() {
+  let points = showPublic ? cameras.concat(publicCameras) : cameras.slice();
+  if (showSats) points = points.concat(sats);
+  return points.map((c) => ({ ...c }));
+}
+
 function render() {
-  const points = showPublic
-    ? cameras.concat(publicCameras).map((c) => ({ ...c }))
-    : cameras.map((c) => ({ ...c }));
+  const points = buildPoints();
   globe.pointsData(points);
   globe.labelsData(cameras.map((c) => ({ ...c })));
   globe.pathsData(cameras.map((c) => ({ ...c })));
@@ -259,6 +268,73 @@ async function togglePublic() {
   render();
 }
 
+function computeSatPositions() {
+  const now = Date.now();
+  const gmst = satellite.gstime(new Date(now));
+  const out = [];
+  for (const s of satTles) {
+    try {
+      const minutes = (now - s.epochMs) / 60000;
+      const pv = satellite.sgp4(s.satrec, minutes);
+      if (!pv || !pv.position) continue;
+      const gd = satellite.eciToGeodetic(pv.position, gmst);
+      const lat = satellite.degreesLat(gd.latitude);
+      const lng = satellite.degreesLong(gd.longitude);
+      if (!Number.isFinite(lat) || !Number.isFinite(lng) || !Number.isFinite(gd.height)) continue;
+      out.push({ id: s.id, kind: 'sat', name: s.name, group: s.group, lat, lng, altKm: gd.height });
+    } catch {}
+  }
+  return out;
+}
+
+function tickSats() {
+  if (!showSats || satTles.length === 0) return;
+  sats = computeSatPositions();
+  globe.pointsData(buildPoints());
+}
+
+async function toggleSats() {
+  const btn = document.getElementById('btn-sats');
+  showSats = !showSats;
+  btn.classList.toggle('active', showSats);
+  if (!showSats) {
+    clearInterval(satTimer);
+    satTimer = null;
+    sats = [];
+    render();
+    return;
+  }
+  if (satTles.length === 0) {
+    btn.disabled = true;
+    btn.textContent = '🛰 Carregando…';
+    toast('Buscando catálogo de satélites (CelesTrak)…');
+    try {
+      const res = await fetch('/api/satellites');
+      if (!res.ok) throw new Error('catálogo ' + res.status);
+      const data = await res.json();
+      satTles = data
+        .filter((s) => typeof window.satellite !== 'undefined')
+        .map((s) => {
+          const satrec = satellite.twoline2satrec(s.tle1, s.tle2);
+          return { ...s, satrec, epochMs: (satrec.jdsatepoch - 2440587.5) * 86400000 };
+        });
+      toast(`${satTles.length} satélites em órbita — posições em tempo real`);
+    } catch (e) {
+      toast('⚠ Não foi possível carregar os satélites: ' + e.message);
+      showSats = false;
+      btn.classList.remove('active');
+      btn.disabled = false;
+      btn.textContent = '🛰 Satélites';
+      return;
+    }
+    btn.disabled = false;
+    btn.textContent = '🛰 Satélites';
+  }
+  tickSats();
+  if (!satTimer) satTimer = setInterval(tickSats, 1000);
+  render();
+}
+
 function escapeHtml(s) {
   return String(s).replace(/[&<>"']/g, (ch) => ({
     '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
@@ -276,6 +352,7 @@ document.getElementById('btn-add').addEventListener('click', () => {
 });
 
 document.getElementById('btn-public').addEventListener('click', togglePublic);
+document.getElementById('btn-sats').addEventListener('click', toggleSats);
 
 document.getElementById('btn-check').addEventListener('click', async () => {
   const btn = document.getElementById('btn-check');
