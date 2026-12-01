@@ -246,14 +246,22 @@ async function togglePublic() {
   btn.textContent = '🌐 Carregando…';
   toast('Buscando câmeras públicas (dados abertos)…');
   const jobs = [
-    fetch('/api/public-cameras').then(async (r) => (r.ok ? r.json() : [])),
-    fetch('/api/osm-cameras?bbox=' + encodeURIComponent(currentBbox())).then(async (r) => (r.ok ? r.json() : [])),
+    fetch('/api/public-cameras').then(async (r) => (r.ok ? r.json() : Promise.reject(new Error('fonte ' + r.status)))),
+    fetch('/api/osm-cameras?bbox=' + encodeURIComponent(currentBbox())).then(async (r) => (r.ok ? r.json() : Promise.reject(new Error('fonte ' + r.status)))),
   ];
-  const [dt, osm] = await Promise.all(jobs);
+  const results = await Promise.allSettled(jobs);
+  const dt = results[0].status === 'fulfilled' ? results[0].value : [];
+  const osm = results[1].status === 'fulfilled' ? results[1].value : [];
   publicCameras = (Array.isArray(dt) ? dt : []).concat(Array.isArray(osm) ? osm : []);
   btn.disabled = false;
   btn.textContent = '🌐 Públicas';
-  toast(`${publicCameras.length} câmeras públicas carregadas`);
+  if (publicCameras.length === 0) {
+    toast('Nenhuma fonte respondeu agora. Tente novamente em instantes.');
+  } else if (results.some((r) => r.status === 'rejected')) {
+    toast(`${publicCameras.length} câmeras carregadas (uma das fontes está indisponível — gire o globo e clique de novo)`);
+  } else {
+    toast(`${publicCameras.length} câmeras públicas carregadas`);
+  }
   render();
 }
 

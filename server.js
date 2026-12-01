@@ -167,7 +167,7 @@ async function getOsmCameras(bboxRaw) {
         method: 'POST',
         headers: { ...FETCH_HEADERS, 'Content-Type': 'application/x-www-form-urlencoded' },
         body: 'data=' + encodeURIComponent(query),
-        signal: AbortSignal.timeout(30000),
+        signal: AbortSignal.timeout(20000),
       });
       if (res.ok) {
         data = await res.json();
