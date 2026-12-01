@@ -38,18 +38,16 @@ const globe = Globe()(document.getElementById('globe'))
   .pointRadius((d) => (d.kind === 'own' || !d.kind ? 0.45 : 0.22))
   .pointsMerge(false)
   .onPointClick((d) => (d.kind === 'own' || !d.kind ? openDetail(d.id) : openPublicDetail(d)))
-  .arcsData([])
-  .arcStartLat((d) => d.lat)
-  .arcStartLng((d) => d.lng)
-  .arcStartAltitude(0.55)
-  .arcEndLat((d) => d.lat)
-  .arcEndLng((d) => d.lng)
-  .arcEndAltitude(0.02)
-  .arcColor(() => ['#00ffa000', colorForArc])
-  .arcStroke(0.4)
-  .arcDashLength(0.5)
-  .arcDashGap(0.3)
-  .arcDashAnimateTime(2200)
+  .pathsData([])
+  .pathPoints((d) => [[d.lat, d.lng, 0.55], [d.lat, d.lng, 0.01]])
+  .pathPointLat((p) => p[0])
+  .pathPointLng((p) => p[1])
+  .pathPointAlt((p) => p[2])
+  .pathColor((d) => colorFor(d))
+  .pathStroke(0.6)
+  .pathDashLength(0.06)
+  .pathDashGap(0.03)
+  .pathDashAnimateTime(2600)
   .labelsData([])
   .labelLat((d) => d.lat)
   .labelLng((d) => d.lng)
@@ -86,10 +84,6 @@ function toast(msg, ms = 4000) {
   el._t = setTimeout(() => el.classList.add('hidden'), ms);
 }
 
-function colorForArc(d) {
-  return colorFor(d);
-}
-
 async function loadCameras() {
   const res = await fetch('/api/cameras');
   cameras = await res.json();
@@ -102,7 +96,7 @@ function render() {
     : cameras.map((c) => ({ ...c }));
   globe.pointsData(points);
   globe.labelsData(cameras.map((c) => ({ ...c })));
-  globe.arcsData(cameras.map((c) => ({ ...c })));
+  globe.pathsData(cameras.map((c) => ({ ...c })));
   globe.ringsData(cameras.filter((c) => c.status === 'online').map((c) => ({ ...c })));
 
   document.getElementById('stat-total').textContent = cameras.length;
