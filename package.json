@@ -1,0 +1,14 @@
+{
+  "name": "olho-de-deus",
+  "version": "0.1.0",
+  "description": "Globo 3D visto do espaço com monitoramento de câmeras próprias/autorizadas",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node --watch server.js"
+  },
+  "license": "MIT",
+  "dependencies": {
+    "express": "^4.19.2"
+  }
+}
